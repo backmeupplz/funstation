@@ -1,0 +1,4 @@
+#!/bin/sh
+# Plays an N64 ROM in RetroArch. exec keeps the PID, which funstation.py uses to pause, raise and close the game.
+# Graphics are ParaLLEl (Vulkan). GLideN64 can't run here: it needs desktop OpenGL and Debian's RetroArch is OpenGL ES.
+exec retroarch --config /opt/funstation/n64/retroarch.cfg -L "$HOME/n64/cores/mupen64plus_next_libretro.so" "$@"

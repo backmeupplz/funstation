@@ -20,5 +20,5 @@ jobs:
       - run: python3 -m py_compile pi/funstation.py
       - run: python3 -m unittest  # mocks the Pi-only imports
       - run: |
-          for f in install.sh pi/setup.sh; do bash -n "$f" || exit 1; done
-          for f in pi/bt-autoconnect.sh pi/xinitrc; do sh -n "$f" || exit 1; done
+          for f in install.sh pi/setup.sh pi/n64/get-core.sh; do bash -n "$f" || exit 1; done
+          for f in pi/bt-autoconnect.sh pi/xinitrc pi/n64/play; do sh -n "$f" || exit 1; done

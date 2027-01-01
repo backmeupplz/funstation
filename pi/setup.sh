@@ -12,6 +12,7 @@ apt-get install -y -q --no-install-recommends \
   xserver-xorg-core xserver-xorg-input-libinput xinit x11-xserver-utils matchbox-window-manager unclutter-xfixes \
   chromium chromium-sandbox rpi-chromium-mods mgba-sdl python3-evdev python3-websocket python3-tk xdotool fonts-noto-color-emoji \
   x11vnc novnc python3-websockify \
+  retroarch mesa-vulkan-drivers \
   pipewire pipewire-pulse pipewire-alsa wireplumber libspa-0.2-bluetooth bluez
 command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
 
@@ -70,6 +71,13 @@ axisDownAxis=+1
 axisDownValue=12288
 EOF
 install -d -o "$U" -g "$U" "$H/roms"
+
+# N64: RetroArch + mupen64plus-next. Debian doesn't package the core; libretro only publishes a rolling, unsigned build,
+# so only the build checked on 2027-01-01 is accepted. Once libretro has a newer one, N64 is skipped here until the sum
+# is updated (to update the core, also delete the .so on the Pi).
+rm -rf /opt/funstation/n64 && cp -r n64 /opt/funstation/n64 && chmod 755 /opt/funstation/n64/play
+install -d -o "$U" -g "$U" "$H/n64" "$H/n64/"{cores,saves,states,system}
+bash n64/get-core.sh "$H/n64/cores" "$U" || echo "N64 core not installed: the download failed or its checksum changed (pi/n64/get-core.sh)" >&2
 
 # controller -> virtual mouse/keyboard needs uinput
 echo uinput > /etc/modules-load.d/uinput.conf

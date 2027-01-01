@@ -1,0 +1,4 @@
+mupen64plus-rdp-plugin = "parallel"
+mupen64plus-rsp-plugin = "parallel"
+mupen64plus-cpucore = "dynamic_recompiler"
+mupen64plus-parallel-rdp-upscaling = "1x"

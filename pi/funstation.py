@@ -16,11 +16,13 @@ WEBAPPS = {k: v for k, v in (("jellyfin", JELLYFIN), ("navidrome", os.environ.ge
 LAUNCHER = "http://localhost:8080/"
 CDP = "http://127.0.0.1:9222"  # Chromium remote debugging, localhost only
 COVERS = os.path.expanduser("~/.cache/funstation/covers")
+# N64 ROMs can be launched by name but aren't listed on the launcher yet (not in SYSTEMS)
+N64 = (".z64", ".n64", ".v64")
 SYSTEMS = {".gba": "Nintendo - Game Boy Advance", ".gbc": "Nintendo - Game Boy Color", ".gb": "Nintendo - Game Boy"}
 
 fg = "launcher"      # what's on screen: launcher | <web app id> | <rom file>
 bg = []              # backgrounded apps, most recent last
-games_running = {}   # rom file -> mgba Popen
+games_running = {}   # rom file -> emulator Popen
 lock = threading.RLock()
 log = logging.getLogger("funstation")
 osd = queue.Queue()  # volume levels for the on-screen overlay
@@ -165,6 +167,10 @@ def pause_media(app):
         log.info("pausing %s failed: %r", app, ex)
 
 
+def emulator(rom):
+    return ["/opt/funstation/n64/play"] if rom.lower().endswith(N64) else ["mgba", "-f"]
+
+
 def open_app(app, why=""):
     global fg
     log.info("open %s (fg=%s bg=%s) %s", app, fg, bg, why)
@@ -179,7 +185,7 @@ def open_app(app, why=""):
         elif app == "launcher":
             show_tab(LAUNCHER)
         elif app in os.listdir(ROMS):
-            p = games_running[app] = subprocess.Popen(["mgba", "-f", os.path.join(ROMS, app)])
+            p = games_running[app] = subprocess.Popen([*emulator(app), os.path.join(ROMS, app)])
             threading.Thread(target=watch_game, args=(app, p), daemon=True).start()
         else:
             return
@@ -197,6 +203,8 @@ def close_app(app):
             p = games_running.pop(app)
             p.send_signal(signal.SIGCONT)  # a frozen process can't handle SIGTERM
             p.terminate()  # SDL quits cleanly on SIGTERM; mGBA flushes the battery save
+            if app.lower().endswith(N64):
+                threading.Thread(target=reap, args=(app, p), daemon=True).start()
         elif app in WEBAPPS:
             t = tab(WEBAPPS[app])
             if t:
@@ -205,6 +213,18 @@ def close_app(app):
             bg.remove(app)
         if fg == app:
             open_app("launcher")
+
+
+def reap(app, p):
+    """Wait for a game told to quit. A hung N64 core never handles SIGTERM, so it's killed after 10 s (RetroArch saves
+    every 10 s); mGBA only saves as it quits, so it never is."""
+    try:
+        p.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        if not app.lower().endswith(N64):
+            raise
+        log.warning("killing hung %s", app)
+        p.kill()
 
 
 def watch_game(app, p):
@@ -257,12 +277,12 @@ def restore():
 def reboot():
     """Let even paused games flush their saves before asking systemd to reboot."""
     with lock:
-        processes = list(games_running.values())
-        for p in processes:
+        games = list(games_running.items())
+        for _, p in games:
             p.send_signal(signal.SIGCONT)
             p.terminate()
-        for p in processes:
-            p.wait(timeout=10)
+        for app, p in games:
+            reap(app, p)
         subprocess.run(["sudo", "-n", "systemctl", "reboot"], check=True, capture_output=True, timeout=10)
 
 

@@ -53,6 +53,29 @@ class RebootTest(unittest.TestCase):
             self.assertEqual(handler.send_json.call_args.args[1], 500)
 
 
+class EmulatorTest(unittest.TestCase):
+    def test_n64_uses_retroarch_and_stays_hidden(self):
+        self.assertEqual(app.emulator("Snap.Z64"), ["/opt/funstation/n64/play"])
+        self.assertEqual(app.emulator("FireRed.gba"), ["mgba", "-f"])
+        with patch.object(app.os.path, "isdir", return_value=True), \
+                patch.object(app.os, "listdir", return_value=["Snap.z64", "FireRed.gba"]):
+            self.assertEqual([g["file"] for g in app.games()], ["FireRed.gba"])
+
+
+class ReapTest(unittest.TestCase):
+    def test_kills_only_a_hung_n64_game(self):
+        p = MagicMock()
+        app.reap("Snap.z64", p)
+        p.kill.assert_not_called()
+        p.wait.side_effect = subprocess.TimeoutExpired("retroarch", 10)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            app.reap("FireRed.gba", p)
+        p.kill.assert_not_called()
+        with patch.object(app.log, "warning"):
+            app.reap("Snap.Z64", p)
+        p.kill.assert_called_once_with()
+
+
 class KeyboardTest(unittest.TestCase):
     def press(self, code, value=1, kind=None):
         return app.osk_event(MagicMock(type=kind or app.e.EV_KEY, code=code, value=value))
